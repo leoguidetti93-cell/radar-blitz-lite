@@ -335,7 +335,7 @@ async function loadTemporal(){
 $('#temporalPeriod').addEventListener('change',showTemporal);
 loadTemporal();setInterval(loadTemporal,1800000);
 
-// V3.0.24 — simulador local, sem API, sem execução de apostas.
+// V3.0.25 — simulador local, sem API, sem execução de apostas.
 (()=>{
 'use strict';
 const by=id=>document.getElementById(id);
@@ -377,12 +377,46 @@ function settleDemo(s,outcome){
  }
  return next;
 }
+// Projeção hipotética: resultados brancos sucessivos, sem perdas adicionais.
+// Usa as mesmas regras de liquidação e de novo ciclo do simulador existente.
+function dailyProjection(s,goal){
+ if(!s||!Number.isSafeInteger(goal)||goal<=0||!Number.isSafeInteger(s.dayStart))return {count:null,reason:'invalid'};
+ const threshold=s.dayStart+goal;
+ if(s.balance>=threshold)return {count:0,reason:'reached'};
+ if(s.done)return {count:null,reason:'closed'};
+ let sim={...s,history:[]};
+ for(let count=1;count<=10000;count++){
+  sim=settleDemo({...sim,history:[]},'white');
+  if(!sim)return {count:null,reason:'closed'};
+  if(sim.balance>=threshold)return {count,reason:'projected'};
+  if(sim.done)return {count:null,reason:'closed'};
+ }
+ return {count:null,reason:'limit'};
+}
 // END BANK MATH
 let state=null;
+const GOAL_KEY='radar-blitz-bank-daily-goal-v325';
+let dailyGoal='';
+function brazilDay(){return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
+function syncDay(){if(!state)return false;const today=brazilDay();if(state.day===today&&Number.isSafeInteger(state.dayStart)&&state.dayStart>=0)return false;state.day=today;state.dayStart=state.balance;return true;}
+function renderDaily(){
+ if(!state)return;
+ const net=state.balance-state.dayStart, raw=Number(dailyGoal), goal=Math.round(raw*100);
+ const netEl=by('bankDailyNet');netEl.textContent=money(net);netEl.className=net>=0?'bank-positive':'bank-negative';
+ const countEl=by('bankDailyWhites'), note=by('bankDailyNote');
+ countEl.textContent='—';
+ if(!dailyGoal||!Number.isFinite(raw)||goal<=0||raw>100000000||Math.abs(raw*100-goal)>1e-5){note.textContent='Informe uma meta positiva em reais fictícios. A projeção considera apenas resultados hipotéticos.';return;}
+ const result=dailyProjection(state,goal);
+ if(result.count!==null)countEl.textContent=String(result.count);
+ if(result.reason==='reached'){note.textContent='Meta fictícia diária atingida. Não é necessário continuar a simulação.';return;}
+ const remaining=money(Math.max(0,goal-net));
+ note.textContent='Faltam '+remaining+' para a meta fictícia. '+(result.reason==='projected'?'Cenário hipotético com brancos consecutivos, sem perdas adicionais; não é previsão nem garantia.':result.reason==='limit'?'Projeção excede o limite de cálculo.':'Meta não alcançável neste cenário antes do limite da simulação.');
+}
 function msg(t){by('bankMessage').textContent=t;}
 function save(){try{if(state)localStorage.setItem(KEY,JSON.stringify(state));else localStorage.removeItem(KEY);}catch{msg('Armazenamento local indisponível; a simulação não será preservada.');}}
 function restore(){try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Number.isSafeInteger(s.initial)&&s.initial>0&&s.initial<=MAX&&Number.isSafeInteger(s.balance)&&s.balance>=0&&Number.isInteger(s.limit)&&s.limit>=1&&s.limit<=100&&['white','color'].includes(s.mode)&&Number.isInteger(s.step)&&s.step>=0&&s.step<=s.limit&&Number.isSafeInteger(s.lost)&&s.lost>=0&&Number.isInteger(s.cycle)&&s.cycle>=1&&typeof s.done==='boolean'&&Array.isArray(s.history)&&s.history.length<=200&&s.history.every(h=>Number.isInteger(h.cycle)&&Number.isInteger(h.step)&&['loss','white','color'].includes(h.outcome)&&Number.isSafeInteger(h.stake)&&Number.isSafeInteger(h.net)&&Number.isSafeInteger(h.balance))&&s.plan&&Number.isSafeInteger(s.plan.target)&&s.plan.target>0&&Array.isArray(s.plan.stakes)&&s.plan.stakes.length===s.limit&&s.plan.stakes.every(x=>Number.isSafeInteger(x)&&x>0)&&(s.done||s.step<s.limit&&s.plan.stakes[s.step]<=s.balance))state=s;}catch{state=null;}}
 function render(){
+ if(syncDay())save();
  const s=state;by('bankLive').classList.toggle('hidden',!s);for(const id of ['bankMode','bankInitial','bankLimit','bankStart'])by(id).disabled=!!s;if(!s)return;
  by('bankMode').value=s.mode;by('bankInitial').value=(s.initial/100).toFixed(2);by('bankLimit').value=s.limit;
  const stake=s.done?0:s.plan.stakes[s.step];const color=s.mode==='color';
@@ -391,13 +425,18 @@ function render(){
  by('bankSplit').classList.toggle('hidden',!color);by('bankParts').textContent=s.done?'—':`${money(stake/100*87)} / ${money(stake/100*13)}`;
  by('bankWin').classList.toggle('hidden',color);by('bankWinColor').classList.toggle('hidden',!color);by('bankWinWhite').classList.toggle('hidden',!color);
  for(const id of ['bankWin','bankWinColor','bankWinWhite','bankLoss'])by(id).disabled=s.done;
+ renderDaily();
  const labels={loss:'LOSS',white:'WIN BRANCO',color:'WIN COR'};
  by('bankHistory').innerHTML=`<p class="foot">Exposição máxima deste ciclo: ${money(s.plan.exposure)}. Alvo mínimo condicionado a um WIN; arredondamento pode aumentar o lucro em até 12 centavos no branco ou 73 centavos na cor. No modo cores, entradas simuladas em múltiplos de R$ 1,00 preservam a divisão exata. O histórico mantém os últimos 200 resultados.</p>`+(s.history.length?`<table><thead><tr><th>CICLO / ENTRADA</th><th>RESULTADO</th><th>VALOR</th><th>LÍQUIDO</th><th>SALDO</th></tr></thead><tbody>${s.history.map(h=>`<tr><td>${h.cycle} / ${h.step}</td><td class="${h.net>=0?'bank-positive':'bank-negative'}">${labels[h.outcome]}</td><td>${money(h.stake)}</td><td>${money(h.net)}</td><td>${money(h.balance)}</td></tr>`).join('')}</tbody></table>`:'<p class="foot">Nenhum resultado registrado.</p>');
 }
-function record(outcome){const next=settleDemo(state,outcome);if(!next){msg('Resultado inválido ou simulação encerrada.');return;}state=next;msg(state.done?'Ciclo encerrado. Nenhuma nova entrada será calculada.':outcome==='loss'?'Perda registrada. Próxima etapa simulada recalculada.':`Ciclo encerrado com resultado líquido de ${money(state.lastCycleProfit)}. Novo ciclo fictício calculado.`);save();render();}
+function record(outcome){if(syncDay())save();const next=settleDemo(state,outcome);if(!next){msg('Resultado inválido ou simulação encerrada.');return;}state=next;msg(state.done?'Ciclo encerrado. Nenhuma nova entrada será calculada.':outcome==='loss'?'Perda registrada. Próxima etapa simulada recalculada.':`Ciclo encerrado com resultado líquido de ${money(state.lastCycleProfit)}. Novo ciclo fictício calculado.`);save();render();}
 by('toolBank').addEventListener('click',()=>{const open=by('bankOptions').classList.toggle('hidden')===false;by('toolBank').classList.toggle('selected',open);by('toolBank').setAttribute('aria-expanded',String(open));});
 by('bankStart').addEventListener('click',()=>{const initialRaw=Number(by('bankInitial').value),initial=Math.round(initialRaw*100),limit=Number(by('bankLimit').value),mode=by('bankMode').value;if(!Number.isFinite(initialRaw)||initial<=0||initial>MAX||Math.abs(initialRaw*100-initial)>1e-5||!Number.isInteger(limit)||limit<1||limit>100){msg('Informe um saldo fictício de R$ 0,01 a R$ 1.000.000,00 e de 1 a 100 entradas.');return;}const next=startDemo(initial,limit,mode);if(!next){msg('Saldo fictício insuficiente para essa quantidade de entradas com lucro-alvo positivo em centavos. Reduza o limite de entradas.');return;}state=next;msg('Simulação iniciada. O lucro-alvo depende de um WIN no ciclo.');save();render();});
 for(const [id,outcome] of [['bankWin','white'],['bankWinWhite','white'],['bankWinColor','color'],['bankLoss','loss']])by(id).addEventListener('click',()=>record(outcome));
 by('bankReset').addEventListener('click',()=>{if(!state||!window.confirm('Apagar esta simulação e seu histórico local?'))return;state=null;msg('Simulação resetada.');save();render();});
+try{dailyGoal=localStorage.getItem(GOAL_KEY)||'';}catch{}
+by('bankDailyGoal').value=dailyGoal;
+by('bankDailyGoal').addEventListener('input',()=>{dailyGoal=by('bankDailyGoal').value;try{localStorage.setItem(GOAL_KEY,dailyGoal);}catch{}if(syncDay())save();renderDaily();});
 restore();render();
+setInterval(()=>{if(syncDay()){save();renderDaily();}},30000);
 })();
