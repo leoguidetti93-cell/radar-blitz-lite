@@ -440,3 +440,83 @@ by('bankDailyGoal').addEventListener('input',()=>{dailyGoal=by('bankDailyGoal').
 restore();render();
 setInterval(()=>{if(syncDay()){save();renderDaily();}},30000);
 })();
+
+// V3.0.26 — frontend Experimental; não altera motores nem estado do Dashboard.
+(()=>{
+const by=id=>document.getElementById(id),MAX=100000000;
+const strategies=[['soma','SOMA RADAR',6],['radar7','RADAR 7',3],['magico8','8 MÁGICO',6],['chuvisco','ANÁLISE DE CHUVISCO',8]];
+const periods=[[3,'3 HORAS'],[6,'6 HORAS'],[12,'12 HORAS'],[24,'24 HORAS'],[72,'3 DIAS'],[168,'7 DIAS'],[720,'30 DIAS']];
+const KEY='radar-blitz-experimental-v326';let prefs={rank:24,a:'soma',b:'radar7',pa:24,pb:24,sim:24,bank:1000,entries:10,cards:{}};
+try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved&&typeof saved==='object')prefs={...prefs,...saved,cards:{...saved.cards}};}catch{}
+const periodValid=v=>periods.some(p=>p[0]===Number(v))?Number(v):24;
+const strategyValid=v=>strategies.some(s=>s[0]===v)?v:'soma';
+const options=periods.map(p=>`<option value="${p[0]}">${p[1]}</option>`).join('');
+const strategyOptions=strategies.map(s=>`<option value="${s[0]}">${s[1]}</option>`).join('');
+const money=n=>(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const showTime=t=>Number.isFinite(t)?stamp(t):'—';
+const showPct=n=>Number.isFinite(n)?(100*n).toFixed(2).replace('.',',')+'%':'—';
+const periodName=h=>periods.find(p=>p[0]===Number(h))?.[1]||'24 HORAS';
+let records=new Map(),loaded=0,lastFetch=0,busy=false,queued=false,active=false,historyId=null,historyPage=0,simConfig=null;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(prefs));}catch{}}
+function rowsFor(id,h){const cut=Date.now()-periodValid(h)*3600000;return [...records.values()].filter(r=>r.strategy===id&&r.created_at>=cut).sort((a,b)=>a.created_at-b.created_at||a.id.localeCompare(b.id));}
+function stats(rows){let win=0,loss=0,unknown=0,pending=0,wr=0,lr=0,mw=0,ml=0;const whites=new Set();for(const r of rows){if(r.outcome==='WIN'){win++;wr++;lr=0;mw=Math.max(mw,wr);}else if(r.outcome==='LOSS'){loss++;lr++;wr=0;ml=Math.max(ml,lr);}else if(r.outcome==='SEM DADOS'){unknown++;wr=lr=0;}else pending++;if(r.outcome==='WIN')for(const x of r.rounds||[])if(x[2]===0)whites.add(x[0]);}return {win,loss,unknown,pending,total:win+loss,rate:win+loss?win/(win+loss):null,whites:whites.size,mw,ml};}
+function statGrid(s){return `<div class="exp-mini">${[['ASSERTIVIDADE',showPct(s.rate)],['WIN',s.win],['LOSS',s.loss],['BRANCOS',s.whites],['MAIOR WIN',s.mw],['MAIOR LOSS',s.ml]].map(([label,val])=>`<div class="stat"><small>${label}</small><strong>${val}</strong></div>`).join('')}</div><p class="foot">${s.total} concluídas • ${s.pending} pendentes • ${s.unknown} sem dados</p>`;}
+function windowLabel(r){if(r.start_at!=null)return `${showTime(r.start_at).slice(0,-3)} – ${showTime(r.end_at-60000).slice(6,-3)}`;return `${showTime(r.anchor_at)} • ${r.first_pos}ª–${r.last_pos}ª rodada posterior`;}
+function statusClass(s){return s==='WIN'?'exp-win':s==='LOSS'?'exp-loss':'exp-pending';}
+function renderCards(){for(const [id,name,n] of strategies){const h=periodValid(by('expP-'+id).value),s=stats(rowsFor(id,h));by('expStats-'+id).innerHTML=statGrid(s);const pending=[...records.values()].filter(r=>r.strategy===id&&r.outcome==='PENDING').sort((a,b)=>(a.start_at??a.anchor_at)-(b.start_at??b.anchor_at));by('expLive-'+id).innerHTML=pending.length?pending.map(r=>`<div class="exp-pending-row"><b class="exp-pending">⚪ ${safe(windowLabel(r))}</b><span>${r.rounds.length}/${n} • aguardando</span></div><small class="foot">Registrado: ${safe(showTime(r.created_at))}</small>`).join(''):'<div class="signal-empty">Aguardando próxima janela experimental…</div>';}}
+function renderRanking(){const h=periodValid(by('expRankPeriod').value);const rank=strategies.map(([id,name,n])=>({id,name,n,...stats(rowsFor(id,h))})).sort((a,b)=>(b.rate??-1)-(a.rate??-1)||b.total-a.total);by('expRanking').innerHTML=`<table><thead><tr><th>ESTRATÉGIA</th><th>WIN</th><th>LOSS</th><th>TOTAL</th><th>ASSERT.</th><th>REF. ALEATÓRIA</th><th>BRANCOS</th></tr></thead><tbody>${rank.map(r=>`<tr><td>${r.name}</td><td class="exp-win">${r.win}</td><td class="exp-loss">${r.loss}</td><td>${r.total}</td><td><b>${showPct(r.rate)}</b></td><td>${showPct(1-(14/15)**r.n)}</td><td>${r.whites}</td></tr>`).join('')}</tbody></table>`;}
+function renderCompare(){const a=stats(rowsFor(by('expCompareA').value,by('expPeriodA').value)),b=stats(rowsFor(by('expCompareB').value,by('expPeriodB').value));by('expCompareOutA').innerHTML=statGrid(a);by('expCompareOutB').innerHTML=statGrid(b);by('expCompareDelta').textContent=a.rate===null||b.rate===null?'Aguardando amostras nas duas análises.':`Diferença A − B: ${((a.rate-b.rate)*100).toFixed(2).replace('.',',')} pontos percentuais. Compare também o número de avaliações e a janela.`;}
+function renderHistory(){if(!historyId)return;const h=periodValid(by('expP-'+historyId).value),data=rowsFor(historyId,h).reverse();const pages=Math.max(1,Math.ceil(data.length/30));historyPage=Math.min(historyPage,pages-1);by('expHistoryTitle').textContent=`${strategies.find(s=>s[0]===historyId)[1]} • ${periodName(h)}`;by('expHistoryRows').innerHTML=data.length?`<table><thead><tr><th>REGISTRO</th><th>JANELA</th><th>RESULTADO</th><th>BRANCOS</th><th>RODADAS</th></tr></thead><tbody>${data.slice(historyPage*30,historyPage*30+30).map(r=>`<tr><td>${safe(showTime(r.created_at))}</td><td>${safe(windowLabel(r))}</td><td class="${statusClass(r.outcome)}">${r.outcome==='PENDING'?'AGUARDANDO':safe(r.outcome)}${r.outcome==='WIN'&&r.complete!==1?' • janela incompleta':''}</td><td>${r.rounds.filter(x=>x[2]===0).length}</td><td>${r.rounds.map(x=>x[2]===0?'⚪':String(x[2])).join(' · ')||'—'}</td></tr>`).join('')}</tbody></table>`:'<p class="foot">Nenhum registro no período.</p>';by('expHistoryPage').textContent=`${historyPage+1} / ${pages}`;by('expHistoryPrev').disabled=historyPage===0;by('expHistoryNext').disabled=historyPage>=pages-1;}
+function desired(){return Math.max(3,...['expRankPeriod','expPeriodA','expPeriodB',...strategies.map(s=>'expP-'+s[0]),...(simConfig?['expSimPeriod']:[])].map(id=>periodValid(by(id).value)));}
+async function fetchRange(hours){let rows=[],next=null;for(let page=0;page<100;page++){const suffix=next?`&before=${next.before}&id=${encodeURIComponent(next.id)}`:'';const data=await get(`/api/experimental?hours=${hours}${suffix}`);if(!Array.isArray(data.data))throw Error('Resposta inválida');rows.push(...data.data);next=data.next;if(!next)return rows;}throw Error('Histórico muito extenso; reduza o período.');}
+async function load(force=false){if(!active)return;if(busy){queued=true;return;}busy=true;const want=desired();const full=force||loaded<want||Date.now()-lastFetch>2*3600000;by('expSync').textContent='Consultando histórico…';try{const incoming=await fetchRange(full?want:3);if(full){records=new Map();loaded=want;}for(const r of incoming)records.set(r.id,r);lastFetch=Date.now();for(const [id,r] of records)if(r.created_at<lastFetch-loaded*3600000)records.delete(id);by('expSync').textContent='Atualizado às '+showTime(lastFetch).slice(6);renderAll();}catch(e){by('expSync').textContent='Histórico indisponível • '+e.message+' • confira Worker e SQL.';}finally{busy=false;if(queued){queued=false;load();}}}
+function renderAll(){renderRanking();renderCompare();renderCards();renderHistory();if(simConfig)renderSim();}
+function planFor(target,limit,mode,budget){
+ const unit=mode==='white'?1:100, profit=mode==='white'?13:74;
+ let spent=0;const stakes=[];
+ for(let i=0;i<limit;i++){
+  const amount=Math.max(1,Math.ceil((target+spent)/profit))*unit;
+  if(!Number.isSafeInteger(amount)||amount>budget-spent)return null;
+  stakes.push(amount);spent+=amount;
+ }
+ return {target,stakes,exposure:spent};
+}
+function bestPlan(budget,limit,mode){
+ if(!Number.isSafeInteger(budget)||budget<=0||!Number.isInteger(limit)||limit<1||limit>100||!['white','color'].includes(mode))return null;
+ let low=1,high=Math.min(Number.MAX_SAFE_INTEGER,mode==='white'?13*budget:Math.floor(budget/100)*74),best=null;
+ while(low<=high){const mid=Math.floor((low+high)/2),p=planFor(mid,limit,mode,budget);if(p){best=p;low=mid+1}else high=mid-1;}
+ return best;
+}
+function startDemo(initial,limit,mode){const p=bestPlan(initial,limit,mode);if(!p)return null;return {initial,balance:initial,limit,mode,cycle:1,step:0,lost:0,plan:p,history:[],done:false};}
+function settleDemo(s,outcome){
+ if(!s||s.done||!['loss','white','color'].includes(outcome)||(s.mode==='white'&&outcome==='color'))return null;
+ const stake=s.plan.stakes[s.step];if(!Number.isSafeInteger(stake)||stake<=0||stake>s.balance)return null;
+ const net=outcome==='loss'?-stake:s.mode==='white'?stake*13:outcome==='color'?stake/100*74:stake/100*82;
+ const balance=s.balance+net;if(!Number.isSafeInteger(balance))return null;
+ const next={...s,balance,history:[{cycle:s.cycle,step:s.step+1,outcome,stake,net,balance},...s.history].slice(0,200)};
+ if(outcome==='loss'){
+  next.lost+=stake;next.step++;
+  if(next.step>=s.limit)next.done=true;
+ }else{
+  next.lastCycleProfit=net-s.lost;
+  const plan=bestPlan(balance,s.limit,s.mode);
+  if(plan&&balance<=MAX){next.cycle++;next.step=0;next.lost=0;next.plan=plan;}else{next.done=true;next.step=s.limit;}
+ }
+ return next;
+}
+function simulate(id,h,initial,limit){const windows=rowsFor(id,h),valid=windows.filter(r=>r.complete===1),rounds=new Map();for(const w of valid)for(const r of w.rounds)rounds.set(r[0],r);const a=[...rounds.values()].sort((x,y)=>x[1]-y[1]||String(x[0]).localeCompare(String(y[0])));let state=startDemo(initial,limit,'white'),peak=initial,dd=0,win=0,loss=0,used=0,turnover=0;const curve=[[a[0]?.[1]||Date.now(),initial]];for(const r of a){if(!state||state.done)break;const next=settleDemo({...state,history:[]},r[2]===0?'white':'loss');if(!next)break;turnover+=next.history[0].stake;state=next;used++;if(r[2]===0)win++;else loss++;peak=Math.max(peak,state.balance);dd=Math.max(dd,peak?(peak-state.balance)/peak:0);curve.push([r[1],state.balance]);}return {balance:state?.balance??initial,win,loss,used,total:a.length,turnover,dd,curve,excluded:windows.length-valid.length,stopped:!state||state.done};}
+function renderSim(){if(!simConfig)return;const {initial,limit,h}=simConfig;const res=strategies.map(s=>({name:s[1],...simulate(s[0],h,initial,limit)}));by('expSimMessage').textContent=`${money(initial)} fictícios por estratégia • ${limit} entradas por ciclo • ${periodName(h)}. Janelas incompletas excluídas. Uma banca que atingir o limite de perdas encerra a simulação, sem repor capital.`;by('expSimResults').innerHTML=`<table><thead><tr><th>ESTRATÉGIA</th><th>SALDO</th><th>LUCRO/PREJUÍZO</th><th>RETORNO</th><th>RODADAS</th><th>BRANCOS</th><th>QUEDA MÁX.</th><th>STATUS</th></tr></thead><tbody>${res.map(r=>`<tr><td>${r.name}</td><td><b>${money(r.balance)}</b></td><td class="${r.balance>=initial?'exp-win':'exp-loss'}">${money(r.balance-initial)}</td><td>${showPct((r.balance-initial)/initial)}</td><td>${r.used}/${r.total}</td><td>${r.win}</td><td>${showPct(r.dd)}</td><td>${r.stopped?'ENCERRADA':r.total?'SIMULADA':'SEM DADOS'}</td></tr>`).join('')}</tbody></table><p class="foot">Rodadas: processadas / disponíveis. Se o limite for atingido, as rodadas restantes não são financiadas artificialmente.</p>`;renderChart(res,initial);}
+function renderChart(res,initial){const el=by('expSimChart');if(!res.some(r=>r.used)){el.textContent='';return;}const colors=['#e7c03a','#62a5fa','#b99af8','#76d4a3'];let min=Infinity,max=-Infinity,lo=initial,hi=initial;for(const r of res)if(r.used)for(const [t,b] of r.curve){min=Math.min(min,t);max=Math.max(max,t);lo=Math.min(lo,b);hi=Math.max(hi,b);}const x=t=>55+695*(t-min)/Math.max(1,max-min),y=b=>185-160*(b-lo)/Math.max(1,hi-lo);let paths='';res.forEach((r,i)=>{if(!r.used)return;const stride=Math.max(1,Math.ceil(r.curve.length/700));const points=r.curve.filter((_,j)=>j%stride===0||j===r.curve.length-1).map(([t,b])=>`${x(t).toFixed(1)},${y(b).toFixed(1)}`).join(' ');paths+=`<polyline points="${points}" fill="none" stroke="${colors[i]}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;});el.innerHTML=`<svg class="exp-chart" viewBox="0 0 780 215" role="img" aria-label="Evolução histórica dos saldos fictícios"><path d="M55 15V185H750" stroke="#53606d" fill="none"/><path d="M55 ${y(initial)}H750" stroke="#61707c" stroke-dasharray="4 4"/>${paths}<g fill="#aab4c0" font-size="10"><text x="5" y="17">${safe(money(hi))}</text><text x="5" y="185">${safe(money(lo))}</text><text x="55" y="204">${safe(showTime(min))}</text><text x="750" y="204" text-anchor="end">${safe(showTime(max))}</text></g></svg><div class="exp-legend">${res.map((r,i)=>`<span><i style="background:${colors[i]}"></i>${r.name}</span>`).join('')}</div>`;}
+// Controles e abas; nenhuma alteração no HTML dos cards originais.
+by('expCards').innerHTML=strategies.map(([id,name,n],i)=>`<article class="panel exp-card"><div class="panelhead"><div><small>${String(i+4).padStart(2,'0')} / ESTRATÉGIA ${String(i+1).padStart(2,'0')}</small><h2>${name}</h2></div></div><div id="expLive-${id}"><div class="signal-empty">Aguardando consulta…</div></div><div class="exp-card-tools"><select id="expP-${id}" aria-label="Período ${name}">${options}</select><button type="button" id="expH-${id}">HISTÓRICO COMPLETO</button></div><div id="expStats-${id}"></div><p class="foot">Janela de ${n} rodadas • referência aleatória ${showPct(1-(14/15)**n)}</p></article>`).join('');
+for(const [id,key] of [['expRankPeriod','rank'],['expPeriodA','pa'],['expPeriodB','pb'],['expSimPeriod','sim']]){const el=by(id);el.innerHTML=options;el.value=String(periodValid(prefs[key]));el.addEventListener('change',()=>{prefs[key]=Number(el.value);save();if(id==='expSimPeriod'){simConfig=null;by('expSimResults').innerHTML='';by('expSimChart').innerHTML='';by('expSimMessage').textContent='Clique em SIMULAR para aplicar o novo período.';}else{if(loaded>=desired())renderAll();load();}});}
+for(const [id,key] of [['expCompareA','a'],['expCompareB','b']]){const el=by(id);el.innerHTML=strategyOptions;el.value=strategyValid(prefs[key]);el.addEventListener('change',()=>{prefs[key]=el.value;save();renderCompare();});}
+for(const [id] of strategies){const el=by('expP-'+id);el.value=String(periodValid(prefs.cards[id]));el.addEventListener('change',()=>{prefs.cards[id]=Number(el.value);save();if(loaded>=desired())renderAll();load();});by('expH-'+id).addEventListener('click',()=>{historyId=id;historyPage=0;renderHistory();by('expHistory').showModal();});}
+by('expHistoryClose').onclick=()=>by('expHistory').close();by('expHistoryPrev').onclick=()=>{historyPage--;renderHistory();};by('expHistoryNext').onclick=()=>{historyPage++;renderHistory();};
+by('expBank').value=prefs.bank;by('expEntries').value=prefs.entries;
+by('expSimToggle').onclick=()=>{const open=by('expSimBody').hidden;by('expSimBody').hidden=!open;by('expSimToggle').setAttribute('aria-expanded',String(open));by('expSimToggle').textContent=open?'FECHAR SIMULADOR':'ABRIR SIMULADOR';};
+by('expSimRun').onclick=()=>{const raw=Number(by('expBank').value),initial=Math.round(raw*100),limit=Number(by('expEntries').value),h=periodValid(by('expSimPeriod').value);if(!Number.isFinite(raw)||initial<1||initial>MAX||Math.abs(raw*100-initial)>1e-5||!Number.isInteger(limit)||limit<1||limit>100||!bestPlan(initial,limit,'white')){by('expSimMessage').textContent='Informe banca fictícia válida e quantidade de 1 a 100 entradas compatível com o saldo.';return;}prefs.bank=raw;prefs.entries=limit;prefs.sim=h;save();simConfig={initial,limit,h};if(loaded>=h)renderSim();else by('expSimMessage').textContent='Consultando histórico do período…';load();};
+by('expSimReset').onclick=()=>{simConfig=null;by('expSimResults').innerHTML='';by('expSimChart').innerHTML='';by('expSimMessage').textContent='Simulação encerrada.';};
+function switchTab(exp){active=exp;by('dashboardPage').hidden=exp;by('experimentalPage').hidden=!exp;by('dashboardTab').setAttribute('aria-selected',String(!exp));by('experimentalTab').setAttribute('aria-selected',String(exp));if(exp)load();}
+by('dashboardTab').onclick=()=>switchTab(false);by('experimentalTab').onclick=()=>switchTab(true);by('expRefresh').onclick=()=>load(true);setInterval(()=>{if(active)load();},60000);
+})();
