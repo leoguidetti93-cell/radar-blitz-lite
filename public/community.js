@@ -60,11 +60,28 @@ by('chatEmoji').onclick=()=>{const input=by('chatText'),existing=by('chatEmojiPi
 
 const quickStickers=['⚪','⚫','🟡','⚡','😂','🔥','👏','❤️','👍','🎯'];
 let mediaMode='photo',mediaData=null,avatarDraft=undefined,mediaGeneration=0,avatarGeneration=0;
+// Normalize canvas WebP before upload: remove optional metadata, retain alpha.
+function normalizeWebP(b64){
+ const b=Uint8Array.from(atob(b64),c=>c.charCodeAt(0)),v=new DataView(b.buffer),tag=i=>String.fromCharCode(...b.subarray(i,i+4));
+ if(b.length<20||tag(0)!=='RIFF'||tag(8)!=='WEBP'||v.getUint32(4,true)+8!==b.length)throw Error('Imagem WebP inválida.');
+ const chunks=[];let ext=null,alpha=false,images=0;
+ for(let i=12;i<b.length;){if(i+8>b.length)throw Error('Imagem incompleta.');const t=tag(i),n=v.getUint32(i+4,true),end=i+8+n+(n%2);if(end>b.length)throw Error('Imagem incompleta.');
+  if(t==='VP8X'){if(n!==10||ext||i!==12||(b[i+8]&~0x3c))throw Error('Imagem animada ou inválida.');ext=b.slice(i,end);}
+  else if(t==='ALPH'){if(alpha)throw Error('Imagem inválida.');alpha=true;chunks.push(b.slice(i,end));}
+  else if(t==='VP8 '||t==='VP8L'){images++;chunks.push(b.slice(i,end));}
+  else if(!['ICCP','EXIF','XMP '].includes(t))throw Error('Imagem animada ou inválida.');i=end;
+ }
+ if(images!==1||(alpha&&!ext))throw Error('Imagem inválida.');
+ // An opaque single-frame image needs no extended header; VP8L includes its own alpha.
+ if(alpha){ext[8]=0x10;ext[9]=ext[10]=ext[11]=0;chunks.unshift(ext);}
+ const out=new Uint8Array(12+chunks.reduce((n,c)=>n+c.length,0));out.set(b.subarray(0,12));let pos=12;for(const c of chunks){out.set(c,pos);pos+=c.length;}new DataView(out.buffer).setUint32(4,out.length-8,true);
+ let bin='';for(let i=0;i<out.length;i+=8192)bin+=String.fromCharCode(...out.subarray(i,i+8192));return btoa(bin);
+}
 async function compress(file,kind){
  if(!file||file.size>12*1024*1024||!/^image\//.test(file.type)||file.type==='image/svg+xml')throw Error('Escolha uma imagem de até 12 MB (não SVG).');
  const url=URL.createObjectURL(file),img=new Image();try{img.src=url;await img.decode();const w=img.naturalWidth,h=img.naturalHeight;if(!w||!h||w*h>50000000)throw Error('Imagem muito grande.');const side=kind==='avatar'?128:kind==='sticker'?384:960,max=kind==='avatar'?30720:kind==='sticker'?61440:122880,c=document.createElement('canvas'),x=c.getContext('2d');if(!x)throw Error('Seu navegador não permite editar imagens.');
  const dims=(size)=>{const ratio=Math.min(1,size/Math.max(w,h));c.width=kind==='avatar'?128:Math.max(1,Math.round(w*ratio));c.height=kind==='avatar'?128:Math.max(1,Math.round(h*ratio));if(kind==='avatar'){const crop=Math.min(w,h);x.drawImage(img,(w-crop)/2,(h-crop)/2,crop,crop,0,0,128,128);}else{x.drawImage(img,0,0,c.width,c.height);}};
- for(const size of [side,Math.round(side*.75),Math.round(side*.5)]){dims(size);for(const q of [.82,.65,.48,.32]){const data=c.toDataURL('image/webp',q);if(!data.startsWith('data:image/webp;base64,'))throw Error('Navegador sem suporte a WebP.');const b64=data.split(',')[1];if(atob(b64).length<=max)return b64;}}
+ for(const size of [side,Math.round(side*.75),Math.round(side*.5)]){dims(size);for(const q of [.82,.65,.48,.32]){const data=c.toDataURL('image/webp',q);if(!data.startsWith('data:image/webp;base64,'))throw Error('Navegador sem suporte a WebP.');const b64=normalizeWebP(data.split(',')[1]);if(atob(b64).length<=max)return b64;}}
  throw Error('Não foi possível comprimir a imagem. Escolha outra.');}finally{URL.revokeObjectURL(url);}
 }
 function openMedia(kind){mediaMode=kind;mediaData=null;mediaGeneration++;by('chatMediaTitle').textContent=kind==='photo'?'Enviar foto':'Enviar figurinha';by('chatMediaHint').textContent=kind==='photo'?'Escolha uma imagem ou cole um print (Ctrl+V). A foto será visível para toda a comunidade. Não envie dados pessoais.':'Escolha uma figurinha rápida ou uma imagem da galeria (estática).';by('chatMediaFile').value='';by('chatMediaCaption').value='';by('chatMediaPreview').hidden=true;by('chatMediaPreview').removeAttribute('src');by('chatMediaError').textContent='';by('chatMediaSend').disabled=true;const list=by('chatStickerList');list.hidden=kind!=='sticker';list.replaceChildren();if(kind==='sticker')for(const e of quickStickers){const b=cmd(e,()=>{if(send({type:'say',kind:'emoji-sticker',text:e,reply:replyId})){by('chatMediaError').textContent='Enviando…';}});b.className='chat-sticker-option';list.append(b);}by('chatMediaDialog').showModal();}
@@ -87,7 +104,7 @@ by('chatMediaForm').onsubmit=e=>{e.preventDefault();if(!mediaData||by('chatMedia
 function profilePreview(nick,url){const el=by('chatProfileAvatar');el.replaceChildren();if(url){const img=elt('img');img.alt='Foto do perfil';img.src=url;el.append(img);}else el.append(elt('span','',String(nick||'?')[0].toUpperCase()));}
 function openProfile(m){const own=m.member===me&&!admin;avatarGeneration++;avatarDraft=undefined;by('chatProfileTitle').textContent=own?'Meu perfil':m.nick+(m.admin?' · ADMIN':'');by('chatProfileEdit').hidden=!own;by('chatProfileNick').disabled=!own;by('chatProfileNick').value=m.nick||'';by('chatAvatarFile').value='';by('chatProfileSave').disabled=false;by('chatProfileError').textContent='';profilePreview(m.nick,m.admin?'/analista-blitz.webp':mediaUrl(m.avatar));by('chatProfileDialog').showModal();}
 by('chatProfile').onclick=()=>openProfile({member:me,nick:myNick,avatar:myAvatar,admin});by('chatProfileClose').onclick=()=>by('chatProfileDialog').close();by('chatProfileDialog').addEventListener('close',()=>{avatarGeneration++;avatarDraft=undefined;by('chatProfileAvatar').replaceChildren();});
-by('chatAvatarFile').onchange=async()=>{const gen=++avatarGeneration;by('chatProfileSave').disabled=true;by('chatProfileError').textContent='Preparando foto…';try{const d=await compress(by('chatAvatarFile').files[0],'avatar');if(gen!==avatarGeneration)return;avatarDraft=d;profilePreview(by('chatProfileNick').value,'data:image/webp;base64,'+d);by('chatProfileError').textContent='';}catch(e){if(gen===avatarGeneration)by('chatProfileError').textContent=e.message;}finally{if(gen===avatarGeneration)by('chatProfileSave').disabled=false;}};
+by('chatAvatarFile').onchange=async()=>{const gen=++avatarGeneration;avatarDraft=undefined;by('chatProfileSave').disabled=true;by('chatProfileError').textContent='Preparando foto…';try{const d=await compress(by('chatAvatarFile').files[0],'avatar');if(gen!==avatarGeneration)return;avatarDraft=d;profilePreview(by('chatProfileNick').value,'data:image/webp;base64,'+d);by('chatProfileError').textContent='';}catch(e){if(gen===avatarGeneration)by('chatProfileError').textContent=e.message;}finally{if(gen===avatarGeneration)by('chatProfileSave').disabled=false;}};
 by('chatAvatarRemove').onclick=()=>{avatarGeneration++;avatarDraft=null;by('chatAvatarFile').value='';profilePreview(by('chatProfileNick').value,'');by('chatProfileSave').disabled=false;by('chatProfileError').textContent='';};
 by('chatProfileForm').onsubmit=e=>{e.preventDefault();if(admin||!me)return;const p={type:'profile',nick:by('chatProfileNick').value.trim()};if(avatarDraft!==undefined)p.avatar=avatarDraft;if(send(p)){by('chatProfileSave').disabled=true;by('chatProfileError').textContent='Salvando…';}};
 by('chatImageClose').onclick=()=>by('chatImageDialog').close();by('chatImageDialog').addEventListener('close',()=>by('chatImageLarge').removeAttribute('src'));
