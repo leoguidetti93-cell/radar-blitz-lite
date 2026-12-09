@@ -33,7 +33,8 @@ async function loadHistory(start,end){let all=[];for(let page=0;page<110;page++)
  const j=await get(`/api/history?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}&page=${page}`);
  all.push(...(j.data||[]));if(!j.has_more)break;if(page===109)throw Error('Período excedeu limite de paginação; reduza o intervalo');
  }return parse(all)}
-function metric(rows){const first=catalogRows[0];$('#lastStone').innerHTML=first?stone(first):'—';$('#lastTime').textContent=first?stamp(first.ts):'—';const w=catalogRows.findIndex(x=>x.n===0);$('#recovery').textContent=w<0?'≥ '+catalogRows.length:w;const indexes=catalogRows.map((r,i)=>r.n===0?i:-1).filter(i=>i>=0).slice(0,5);let gaps=indexes.slice(1).map((x,i)=>x-indexes[i]);$('#avgWhite').textContent=gaps.length?(gaps.reduce((a,b)=>a+b,0)/gaps.length).toFixed(1).replace('.',','):'—';$('#total').textContent=fmt(health?.total||0)}
+function renderAutoPoint(){const el=$('#autoPoint'),p=health?.auto_point;if(!el)return;const active=p&&typeof p.minute==='string'&&/^\d{2}:\d{2}$/.test(p.minute)&&Number(p.end_at)>Date.now()&&Date.now()-Date.parse(health.latest||0)<90000&&catalogRows[0]&&Date.now()-catalogRows[0].ts<90000;el.textContent=active?p.minute:'—';$('#autoPointStatus').textContent=active?'UTILIZAR MARGEM DE 1 MINUTO':'Aguardando próximo ponto';}
+function metric(rows){const first=catalogRows[0];$('#lastStone').innerHTML=first?stone(first):'—';$('#lastTime').textContent=first?stamp(first.ts):'—';const w=catalogRows.findIndex(x=>x.n===0);$('#recovery').textContent=w<0?'≥ '+catalogRows.length:w;const indexes=catalogRows.map((r,i)=>r.n===0?i:-1).filter(i=>i>=0).slice(0,5);let gaps=indexes.slice(1).map((x,i)=>x-indexes[i]);$('#avgWhite').textContent=gaps.length?(gaps.reduce((a,b)=>a+b,0)/gaps.length).toFixed(1).replace('.',','):'—';renderAutoPoint()}
 function frequencies(rows){const n=rows.length;$('#freqN').textContent=fmt(n)+' rodadas';$('#freq').innerHTML=['black','yellow','white'].map(c=>{let k=rows.filter(r=>color(r.n)===c).length;return `<div class="freqline"><b>${names[c]}</b><div class="track"><div class="fill ${c}" style="width:${n?100*k/n:0}%"></div></div><strong>${fmt(k)} <small>${pct(k,n)}</small></strong></div>`}).join('')}
 function flow(rows){const scale=Number($('#flowScale').value),size=scale*60000;const end=Date.now();let start=Math.floor((end-24*size)/size)*size;const counts=new Map();rows.forEach(r=>{const k=Math.floor(r.ts/size)*size;if(r.n===0)counts.set(k,(counts.get(k)||0)+1)});
  const min=rows.length?Math.min(...rows.map(r=>r.ts)):Infinity,max=rows.length?Math.max(...rows.map(r=>r.ts)):-Infinity;
@@ -312,3 +313,5 @@ restore();render();
 setInterval(()=>{if(syncDay()){save();renderDaily();}},30000);
 })();
 
+
+setInterval(renderAutoPoint,5000);
