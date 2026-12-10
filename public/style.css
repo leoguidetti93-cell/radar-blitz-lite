@@ -222,3 +222,23 @@ button,select,input{border-radius:8px!important}button{transition:filter .15s,bo
 
 /* V3.1.11 — local alert preferences and community mentions */
 .white-preferences{margin:8px 0 12px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-alt);font-size:12px}.white-preferences summary{cursor:pointer;font-weight:750;color:var(--text)}.white-pref-controls{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.white-pref-controls button{font:inherit;font-weight:650;color:var(--text);background:var(--surface-raised);border:1px solid var(--border);border-radius:7px;padding:7px 10px;cursor:pointer}.white-pref-controls button[aria-pressed="true"]{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}.white-preferences .foot{margin:6px 0 0;line-height:1.4}.white-pref-controls button:disabled{opacity:.55;cursor:not-allowed}.community .chat-mentions{flex-shrink:0;display:grid;gap:2px;max-height:112px;overflow:auto;border:1px solid var(--border);border-radius:7px;background:var(--surface-raised);padding:3px;overscroll-behavior:contain}.community .chat-mentions[hidden]{display:none!important}.community .chat-mention-option{text-align:left;font-size:12px;min-height:30px;padding:5px 8px;background:transparent;color:var(--text);border:0}.community .chat-mention-option[aria-selected="true"],.community .chat-mention-option:hover{background:var(--accent-soft);color:var(--accent)}.chat-mention{color:var(--accent);font-weight:750}.chat-mention-self{background:var(--accent-soft);border-radius:4px;padding:1px 3px}.chat-mentioned .chat-message-body{border-left:2px solid var(--accent);padding-left:7px}.chat-mentioned .chat-message-body p{background:var(--accent-soft);border-radius:4px;padding:4px 5px}@media(max-width:850px){.community .chat-mention-option{min-height:36px;font-size:13px}.white-pref-controls button{min-height:36px}}
+
+/* V3.1.16 — alternate catalog presentation; scoped to catalog only. */
+.catalog-display-controls{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:8px 0 10px}
+.catalog-display-controls label{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:10px;font-weight:750}
+.catalog-display-controls select{font-size:12px;font-weight:700;padding:5px 9px;max-width:100%;background:var(--surface-alt);color:var(--text);border:1px solid var(--border);border-radius:6px}
+#catalog.catalog-tip,#catalog.catalog-flow{display:grid;gap:7px;min-width:0;overflow-x:auto}
+#catalog .tip-fixed-row{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;min-width:740px;padding:3px 0;background:transparent;border:0}
+#catalog .tip-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;min-width:0}
+#catalog .catalog-tile{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;container-type:inline-size}
+#catalog .tile-time{font-size:clamp(7px,25cqw,11px);line-height:1.15;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+#catalog.catalog-tip .catalog-tile .stone{width:100%;height:auto;aspect-ratio:1;max-width:58px;max-height:58px;border-radius:7px;min-width:0;padding:0;box-shadow:none;font-size:clamp(9px,28cqw,17px);line-height:1}
+#catalog.catalog-tip .stone.yellow{background:#f4c642;color:#191918;border:1px solid #d1a526}
+#catalog.catalog-tip .stone.black{background:#242e3b;color:#fff;border:1px solid #424e5c}
+#catalog.catalog-tip .stone.white{background:#fff;color:#15191f;border:1px solid #e5bc36}
+#catalog.catalog-tip .tip-number{display:grid;place-items:center;width:63%;height:63%;border:2px solid currentColor;border-radius:50%;font-weight:800}
+#catalog.catalog-tip .white-emblem{width:62%;height:62%}
+#catalog.catalog-tip .stone.empty{opacity:.28;background:var(--surface-alt);border:1px dashed var(--border)}
+#catalog .catalog-flow-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(45px,1fr));gap:8px 5px;min-width:0}
+#catalog.catalog-flow:not(.catalog-tip) .catalog-tile .stone{width:36px;height:36px;font-size:14px}
+@media(max-width:850px){.catalog.catalog-fit #catalog .tip-fixed-row{min-width:0;width:100%;gap:1px}.catalog.catalog-fit #catalog .tip-pair{gap:1px}.catalog.catalog-fit #catalog.catalog-tip .catalog-tile .stone{border-radius:3px;font-size:clamp(6px,33cqw,13px)}.catalog.catalog-fit #catalog.catalog-tip .tip-number{border-width:1px;width:80%;height:80%}.catalog.catalog-fit #catalog .tile-time{font-size:clamp(4px,22cqw,10px)}.catalog.catalog-fit #catalog .catalog-flow-grid{grid-template-columns:repeat(auto-fill,minmax(30px,1fr));gap:5px 3px}.catalog.catalog-fit #catalog.catalog-flow:not(.catalog-tip) .catalog-tile .stone{width:100%;height:auto;aspect-ratio:1;max-width:34px;font-size:10px}}
