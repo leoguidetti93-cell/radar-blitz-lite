@@ -294,3 +294,16 @@ button,select,input{border-radius:8px!important}button{transition:filter .15s,bo
 .catalog-since button,.catalog-since input,.catalog-future-controls button,.catalog-tool-strip .tool-buttons button,.catalog-display-controls select{min-height:30px;box-sizing:border-box;font-size:11px;border-radius:6px}
 .catalog-future-controls #futureCount{min-width:25px;text-align:center}.catalog-future-controls .foot{flex:1 1 180px;line-height:1.35}
 @media(max-width:700px){.catalog-head-right{justify-content:flex-start;width:100%;gap:6px}.catalog-head-right .choices{flex:1 1 100%;justify-content:flex-start}.catalog-head-right .choices button{min-height:30px}.daily-white{padding:5px 8px}.catalog-tool-strip .white-preferences,.catalog-tool-strip .tool-buttons{flex-basis:100%}.catalog-tool-strip .tool-buttons{justify-content:flex-start}.catalog-since,.catalog-future-controls{margin-inline:6px;padding:6px}.catalog-future-controls .foot{flex-basis:100%}}
+
+/* V3.1.20 — agrupamento por identidade, preservando opções individuais */
+.community .chat-message{border-bottom:0;border-top:1px solid var(--border)}
+.community .chat-message:first-child{border-top:0}
+.community .chat-message.chat-grouped{border-top:0;padding-top:0;padding-bottom:2px;gap:7px}
+.chat-grouped .chat-avatar-button{visibility:hidden;pointer-events:none}
+.chat-grouped .chat-nick-button,.chat-grouped .admin-label{display:none}
+.chat-grouped .chat-message-head{float:right;margin-left:5px;gap:2px}
+.chat-grouped .chat-message-body{display:flow-root}
+.chat-grouped .chat-message-head .chat-message-menu summary{min-height:20px;font-size:16px}
+.chat-grouped .chat-message-body p{margin-top:2px}
+.chat-grouped .chat-message-head:has(.chat-message-menu[open]){float:none;justify-content:flex-end}
+.chat-system .admin-label{background:#477da8;color:white}
