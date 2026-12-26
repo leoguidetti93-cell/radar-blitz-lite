@@ -1,0 +1,23 @@
+name = "radar-blitz-comunidade"
+main = "index.js"
+compatibility_date = "2026-10-01"
+workers_dev = true
+
+[vars]
+CHAT_ENABLED = "true"
+CHAT_MEDIA_ENABLED = "true"
+CHAT_ORIGINS = "https://blitz.sigmaradar.com.br"
+CHAT_DAILY_LIMIT = "3000"
+
+[[durable_objects.bindings]]
+name = "COMMUNITY"
+class_name = "CommunityRoom"
+
+[[migrations]]
+tag = "v1-community"
+new_sqlite_classes = ["CommunityRoom"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "radar-blitz-db"
+database_id = "95e78323-ddd7-4428-892d-f159dbe5a3db"
