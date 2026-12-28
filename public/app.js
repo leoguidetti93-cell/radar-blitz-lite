@@ -36,15 +36,13 @@ async function loadHistory(start,end){let all=[];for(let page=0;page<110;page++)
  }return parse(all)}
 function renderAutoPoint(){const el=$('#autoPoint'),p=health?.auto_point;if(!el)return;const active=p&&typeof p.minute==='string'&&/^\d{2}:\d{2}$/.test(p.minute)&&Number(p.end_at)>Date.now()&&Date.now()-Date.parse(health.latest||0)<90000&&catalogRows[0]&&Date.now()-catalogRows[0].ts<90000;el.textContent=active?p.minute:'—';$('#autoPointStatus').textContent=active?'UTILIZAR MARGEM DE 1 MINUTO':'Aguardando próximo ponto';}
 function renderDailyWhites(){const el=$('#dailyWhiteCount'),note=$('#dailyWhiteStatus');if(!el||!note)return;const day=new Date(Date.now()-3*3600000).toISOString().slice(0,10),d=health?.daily_whites;const valid=d?.day===day&&Number.isSafeInteger(d.count)&&d.count>=0;el.textContent=valid?fmt(d.count):'—';note.textContent=valid?(Date.now()-Date.parse(health?.latest||0)>90000?'Última contagem registrada':'Desde 00:00'):'Aguardando contagem';}
-function metric(rows){renderDailyWhites();const first=catalogRows[0];$('#lastStone').innerHTML=first?stone(first):'—';$('#lastTime').textContent=first?stamp(first.ts):'—';const w=catalogRows.findIndex(x=>x.n===0);$('#recovery').textContent=w<0?'≥ '+catalogRows.length:w;const indexes=catalogRows.map((r,i)=>r.n===0?i:-1).filter(i=>i>=0).slice(0,5);let gaps=indexes.slice(1).map((x,i)=>x-indexes[i]);$('#avgWhite').textContent=gaps.length?(gaps.reduce((a,b)=>a+b,0)/gaps.length).toFixed(1).replace('.',','):'—';renderAutoPoint()}
+function metric(rows){renderDailyWhites();const first=catalogRows[0];$('#lastStone').innerHTML=first?stone(first):'—';$('#lastTime').textContent=first?stamp(first.ts):'—';const w=catalogRows.findIndex(x=>x.n===0);$('#recovery').textContent=w<0?'≥ '+catalogRows.length:w;const indexes=catalogRows.map((r,i)=>r.n===0?i:-1).filter(i=>i>=0).slice(0,5);let gaps=indexes.slice(1).map((x,i)=>x-indexes[i]);$('#avgWhite').textContent=gaps.length?(gaps.reduce((a,b)=>a+b,0)/gaps.length).toFixed(1).replace('.',','):'—';}
 function frequencies(rows){const n=rows.length;$('#freqN').textContent=fmt(n)+' rodadas';$('#freq').innerHTML=['black','yellow','white'].map(c=>{let k=rows.filter(r=>color(r.n)===c).length;return `<div class="freqline"><b>${names[c]}</b><div class="track"><div class="fill ${c}" style="width:${n?100*k/n:0}%"></div></div><strong>${fmt(k)} <small>${pct(k,n)}</small></strong></div>`}).join('')}
-function flow(rows){const scale=Number($('#flowScale').value),size=scale*60000;const end=Date.now();let start=Math.floor((end-24*size)/size)*size;const counts=new Map();rows.forEach(r=>{const k=Math.floor(r.ts/size)*size;if(r.n===0)counts.set(k,(counts.get(k)||0)+1)});
- const min=rows.length?Math.min(...rows.map(r=>r.ts)):Infinity,max=rows.length?Math.max(...rows.map(r=>r.ts)):-Infinity;
- let html='';for(let i=0;i<24;i++){let t=start+i*size,v=counts.get(t)||0,complete=t>=min&&t+size<=max,valid=complete&&t+size<=end;html+=`<div class="plotitem" title="${stamp(t)} • ${valid?v+' brancos':'cobertura incompleta'}"><span class="bar ${valid?'':'unknown'}" style="height:${valid?Math.max(4,Math.min(100,v*15)):5}%"></span><small>${i%4===0?parts(t).hour+':'+parts(t).minute:''}</small></div>`}$('#flow').innerHTML=html}
+function flow(rows){const size=Number($('#flowScale').value)*60000, counts=new Map();for(const r of rows){const k=Math.floor(r.ts/size)*size;const a=counts.get(k)||{n:0,w:0};a.n++;a.w+=+(r.n===0);counts.set(k,a);}const end=rows.length?Math.floor(rows[0].ts/size)*size:Math.floor(Date.now()/size)*size;const start=end-24*size,values=Array.from({length:24},(_,i)=>{const t=start+i*size,a=counts.get(t);return {t,v:a?.w||0,valid:!!a&&a.n>=2*size/60000};}),max=Math.max(1,...values.map(a=>a.v));if($('#radarFlowMode').value==='line'){const coords=values.map((a,i)=>a.valid?`${20+i*28},${165-140*a.v/max}`:null);let paths=[],run=[];for(const c of coords){if(c)run.push(c);else if(run.length){paths.push(run);run=[];}}if(run.length)paths.push(run);$('#flow').innerHTML=`<svg viewBox="0 0 690 195" role="img" aria-label="Fluxo de brancos por janela"><path d="M20 165H670 M20 95H670 M20 25H670" stroke="var(--border)" fill="none"/>${paths.map(p=>`<polyline points="${p.join(' ')}" stroke="var(--accent)" stroke-width="3" fill="none"/>`).join('')}${coords.map((c,i)=>c?`<circle cx="${c.split(',')[0]}" cy="${c.split(',')[1]}" r="3" fill="var(--accent)"><title>${stamp(values[i].t)} • ${values[i].v} brancos</title></circle>`:'').join('')}${values.map((a,i)=>i%4===0?`<text x="${20+i*28}" y="188" fill="var(--muted)" font-size="11">${parts(a.t).hour}:${parts(a.t).minute}</text>`:'').join('')}</svg>`;return;}$('#flow').innerHTML=values.map((a,i)=>`<div class="plotitem" title="${stamp(a.t)} • ${a.valid?a.v+' brancos':'cobertura incompleta'}"><span class="bar ${a.valid?'':'unknown'}" style="height:${a.valid?Math.max(3,100*a.v/max):5}%"></span><small>${i%4===0?parts(a.t).hour+':'+parts(a.t).minute:''}</small></div>`).join('');}
 function transitions(rows){const a=[...rows].reverse(),cs=['black','yellow','white'],m=Object.fromEntries(cs.map(c=>[c,Object.fromEntries(cs.map(d=>[d,0]))]));for(let i=1;i<a.length;i++)m[color(a[i-1].n)][color(a[i].n)]++;$('#transitions').innerHTML=`<table><thead><tr><th>DE ↓ / PARA →</th>${cs.map(c=>`<th>${names[c]}</th>`).join('')}</tr></thead><tbody>${cs.map(c=>{let total=Object.values(m[c]).reduce((a,b)=>a+b,0);return `<tr><th>${names[c]}</th>${cs.map(d=>`<td>${m[c][d]}<small>${pct(m[c][d],total)}</small></td>`).join('')}</tr>`}).join('')}</tbody></table>`}
 function heat(rows){const cnt=Array(24).fill(0),exposure=Array(24).fill(0);for(const r of rows){let h=Number(parts(r.ts).hour);exposure[h]++;if(r.n===0)cnt[h]++}const max=Math.max(1,...cnt);$('#heat').innerHTML=cnt.map((v,i)=>`<div class="heatcell" title="${String(i).padStart(2,'0')}h • ${v} brancos / ${exposure[i]} rodadas" style="--intensity:${exposure[i]?0.13+0.87*v/max:0}"><b>${String(i).padStart(2,'0')}h</b><strong>${exposure[i]?v:'—'}</strong><small>${exposure[i]?exposure[i]+' giros':'sem dados'}</small></div>`).join('')}
 function numbers(rows){let count=Array(15).fill(0);rows.forEach(r=>count[r.n]++);const max=Math.max(1,...count);$('#numbers').innerHTML=count.map((v,i)=>`<div class="barline"><span>${String(i).padStart(2,'0')}</span><div class="track"><div class="fill ${color(i)}" style="width:${100*v/max}%"></div></div><b>${v}</b></div>`).join('')}
-function comparison(now,prev){const a=now.length,b=prev.length;$('#comparison').innerHTML=['white','yellow','black'].map(c=>{let x=now.filter(r=>color(r.n)===c).length,y=prev.filter(r=>color(r.n)===c).length;return `<div class="stat"><small>${names[c]}</small><strong>${pct(x,a)}</strong><span>Anterior: ${pct(y,b)}</span></div>`}).join('')+`<div class="stat"><small>AMOSTRA</small><strong>${fmt(a)}</strong><span>Anterior: ${fmt(b)}</span></div>`}
+function comparison(now,prev){const a=now.length,b=prev.length;$('#comparison').innerHTML=['white','yellow','black'].map(c=>{let x=now.filter(r=>color(r.n)===c).length,y=prev.filter(r=>color(r.n)===c).length;return `<div class="stat"><small>${names[c]}</small><strong>${pct(x,a)}</strong><span>B: ${pct(y,b)}</span></div>`}).join('')+`<div class="stat"><small>AMOSTRA</small><strong>${fmt(a)}</strong><span>B: ${fmt(b)}</span></div>`}
 function blockKey(t){const p=parts(t);return `${p.year}-${p.month}-${p.day}T${p.hour}:${String(Math.floor(+p.minute/10)*10).padStart(2,'0')}`}
 function strongLines(rows){
  const groups=Array.from({length:6},(_,i)=>({start:i*10,whites:0,total:0}));
@@ -74,7 +72,7 @@ function showPatterns(){
 async function loadPatterns(){try{const r=await get('/api/patterns');recognizedPatterns=(r.patterns||[]).slice(0,5);patternCoverage=r.coverage;showPatterns();catalog(catalogRows)}catch(e){if(!recognizedPatterns.length)$('#patternSummary').textContent='Padrões indisponíveis. Verifique se o Worker V3.0.7 foi publicado.'}}
 // V3.1.16: presentation preferences only; round IDs and timestamps remain unchanged.
 const catalogViewRead=(key,allowed,fallback)=>{try{const v=localStorage.getItem(key);return allowed.includes(v)?v:fallback}catch{return fallback}};
-let catalogStyle=catalogViewRead('rb-catalog-style',['tip','radar'],'tip'),catalogLayout=catalogViewRead('rb-catalog-layout',['fixed','flow'],'fixed');
+let catalogStyle='tip',catalogLayout=catalogViewRead('rb-catalog-layout',['fixed','flow'],'fixed');
 function setupCatalogDisplay(){const a=$('#catalogStyle'),b=$('#catalogLayout');if(!a||!b)return;a.value=catalogStyle;b.value=catalogLayout;const change=()=>{catalogStyle=a.value==='radar'?'radar':'tip';catalogLayout=b.value==='flow'?'flow':'fixed';try{localStorage.setItem('rb-catalog-style',catalogStyle);localStorage.setItem('rb-catalog-layout',catalogLayout)}catch{}catalog(catalogRows)};a.addEventListener('change',change);b.addEventListener('change',change);}
 // V3.1.17: private manual annotations of future slots. Never included in official rows or statistics.
 const MARK_KEY='rb-catalog-manual-v1', LINE_KEY='rb-catalog-future-lines';
@@ -154,7 +152,7 @@ function deliverWhitePreferences(events){const now=Date.now();const recent=event
 let alertReady=false,lastAlertId=null,whiteAlertTimer=null;
 function notifyWhites(rows){if(!rows.length)return;const notifyAllowed=whiteEventBaseline;whiteEventBaseline=true;const newest=rows[0];if(!alertReady){lastAlertId=newest.id;alertReady=true;return}if(newest.id===lastAlertId)return;const idx=rows.findIndex(r=>r.id===lastAlertId);const fresh=(idx>0?rows.slice(0,idx):[newest]).reverse();lastAlertId=newest.id;const events=fresh.filter(r=>r.n===0);if(!events.length)return;if(notifyAllowed)deliverWhitePreferences(events);const chronological=[...rows].reverse();const target=events.at(-1),pos=chronological.findIndex(r=>r.id===target.id);if(pos<0)return;let run=1;for(let i=pos-1;i>=0&&chronological[i].n===0;i--)run++;const prev=chronological[pos-1],prev2=chronological[pos-2],prev3=chronological[pos-3];let label=run>=4?'SEQUÊNCIA DE '+run+' BRANCOS':run===3?'BRANCO TRIPLO':run===2?'BRANCO DUPLO':prev2?.n===0&&prev?.n!==0?'BRANCO ESPELHADO':prev3?.n===0&&prev?.n!==0&&prev2?.n!==0?'BRANCO DENTADO':'BRANCO!';const el=$('#whiteAlert');el.innerHTML=`<div class="alert-stone">${whiteMark}</div><div><small>RADAR BLITZ • EVENTO REAL</small><strong>${label}</strong><span>${stamp(target.ts)} • pedra 0</span></div>`;el.classList.remove('active');void el.offsetWidth;el.classList.add('active');clearTimeout(whiteAlertTimer);whiteAlertTimer=setTimeout(()=>el.classList.remove('active'),7000)}
 
-function render(){metric(catalogRows);frequencies(analysisRows);flow(analysisRows);transitions(analysisRows);heat(analysisRows);numbers(analysisRows);comparison(analysisRows,previousRows);recoveryAnalysis(analysisRows);minuteAnalysis(analysisRows);whitePatterns(analysisRows);deviations(analysisRows);payingStones(analysisRows);strongLines(analysisRows);showPatterns();catalog(catalogRows);$('#sample').textContent=fmt(analysisRows.length)+' RODADAS ANALISADAS'}
+function render(){metric(catalogRows);flow(analysisRows);heat(analysisRows);recoveryAnalysis(analysisRows);minuteAnalysis(analysisRows);whitePatterns(analysisRows);deviations(analysisRows);payingStones(analysisRows);strongLines(analysisRows);showPatterns();catalog(catalogRows);$('#sample').textContent=fmt(analysisRows.length)+' RODADAS ANALISADAS'}
 async function refresh(full=false){
  if(refreshing)return;refreshing=true;
  try{
@@ -171,7 +169,7 @@ async function refresh(full=false){
   // O histórico de análises pode falhar independentemente do catálogo.
   let historyError=null;
   if(full||!analysisRows.length||lastHistoryWindow!==wantedWindow){
-   try{const fresh=await loadHistory(a,b);const delta=b-a;const prior=await loadHistory(new Date(a-delta),a);analysisRows=fresh;previousRows=prior;lastHistoryWindow=wantedWindow;received=true}
+   try{const fresh=await loadHistory(a,b);analysisRows=fresh;lastHistoryWindow=wantedWindow;received=true}
    catch(e){historyError=e;console.warn('Histórico indisponível; preservando análises anteriores',e)}
   }
   if(received){lastGoodAt=Date.now();render();saveSnapshot();setDataAge()}
@@ -182,8 +180,8 @@ async function refresh(full=false){
  }catch(e){status('SEM CONEXÃO');$('#error').textContent=(catalogRows.length?'Exibindo dados salvos. ':'')+e.message;setDataAge();console.error(e)}
  finally{refreshing=false}
 }
-$('#period').addEventListener('change',()=>{const custom=$('#period').value==='custom';$('#startWrap').classList.toggle('hidden',!custom);$('#endWrap').classList.toggle('hidden',!custom)});
-$('#apply').addEventListener('click',()=>refresh(true));$('#flowScale').addEventListener('change',()=>flow(analysisRows));
+$('#period').addEventListener('change',()=>refresh(true));
+$('#apply').addEventListener('click',()=>refresh(true));$('#flowScale').addEventListener('change',()=>flow(analysisRows));$('#radarFlowMode').addEventListener('change',()=>flow(analysisRows));
 function mergeCatalogRows(...lists){return [...new Map(lists.flat().map(r=>[String(r.id),r])).values()].sort((a,b)=>b.ts-a.ts||String(b.id).localeCompare(String(a.id))).slice(0,3000);}
 function selectCatalogRows(rows){return rows.filter(r=>catalogSince===null||r.ts>=catalogSince).slice(0,catalogLimit);}
 function catalogFilterStatus(message=''){const el=$('#catalogFilterStatus');if(el)el.textContent=message||(catalogSince===null?'':`Desde ${stamp(catalogSince).slice(0,11)} • máximo 3.000 rodadas`);}
@@ -207,7 +205,7 @@ function connectLive(){if(liveSocket&&liveSocket.readyState<2)return;try{const u
 setInterval(()=>{if(liveSocket?.readyState===1&&!liveHealthy())liveSocket.close()},45000);
 // A coleta NÃO depende desta atualização do navegador: o Worker agendado a executa.
 function setupSectionToggles(){for(const [buttonId,sectionId,label,key] of [["headerToggle","analysisHeader","CABEÇALHO","rb-header-hidden"],["toolsToggle","analysisTools","FERRAMENTAS","rb-tools-hidden"]]){const b=$("#"+buttonId),s=$("#"+sectionId);let hidden=false;try{hidden=localStorage.getItem(key)==="1"}catch{}const render=()=>{s.hidden=hidden;b.textContent=(hidden?"＋ EXPANDIR ":"− OCULTAR ")+label;b.setAttribute("aria-expanded",String(!hidden))};b.onclick=()=>{hidden=!hidden;try{localStorage.setItem(key,hidden?"1":"0")}catch{}render()};render()}}
-setupSectionToggles();setupCatalogDisplay();setupCatalogTools();setupFutureMarks();setupCollapse();setupWhitePreferences();restoreSnapshot();refresh(true);loadPatterns();setInterval(loadPatterns,300000);setInterval(()=>{if(!document.hidden&&!liveHealthy())refresh(false);},30000);setInterval(()=>{if(!document.hidden)refresh(false)},300000);connectLive();setInterval(setDataAge,60000);setInterval(renderDailyWhites,1000);
+setupCatalogDisplay();setupCatalogTools();setupFutureMarks();setupCollapse();setupWhitePreferences();restoreSnapshot();refresh(true);loadPatterns();setInterval(loadPatterns,300000);setInterval(()=>{if(!document.hidden&&!liveHealthy())refresh(false);},30000);setInterval(()=>{if(!document.hidden)refresh(false)},300000);connectLive();setInterval(setDataAge,60000);setInterval(renderDailyWhites,1000);
 
 // V3.0.5 — leitura apenas de sinais oficiais gerados no Worker e persistidos no D1.
 const guideSections=[
@@ -259,7 +257,7 @@ async function loadSignalHistory(){try{const r=await get('/api/signals?page='+si
 $('#signalHistoryOpen').addEventListener('click',()=>{signalPage=0;$('#signalHistoryDialog').showModal();loadSignalStats();loadSignalHistory()});
 $('#signalPrev').addEventListener('click',()=>{if(signalPage>0){signalPage--;loadSignalHistory()}});
 $('#signalNext').addEventListener('click',()=>{if(signalHasMore){signalPage++;loadSignalHistory()}});
-loadSignal();setInterval(loadSignal,30000);
+
 
 // V3.0.13 — ranking temporal independente do filtro principal.
 let temporalData=null;
@@ -270,7 +268,7 @@ function showTemporal(){
  const eligible=all.filter(x=>x.total>=8&&x.rate!==null);
  const ranked=eligible.slice(0,7);
  summary.textContent=`${key==='7d'?'7 dias':key==='24h'?'24 horas':key==='3h'?'3 horas':'2 horas'} • ${temporalData.sample_rounds||0} rodadas examinadas${temporalData.partial?' • histórico parcial':''} • janela +10 min (±1)`;
- el.innerHTML=ranked.length?ranked.map((x,i)=>`<div class="temporal-row"><b>${i+1}º</b><span class="temporal-stone">${x.number}</span><div class="temporal-info"><div>${x.hits}/${x.total} ocorrências • ${pct(x.hits,x.total)} <small>(${x.exact} no minuto exato)</small></div><div class="temporal-track"><span style="width:${100*x.rate}%"></span></div></div></div>`).join(''):'<div class="signal-empty">Amostra insuficiente: nenhuma pedra teve 8 ocorrências maduras neste período.</div>';
+ el.innerHTML=ranked.length?ranked.map((x,i)=>`<div class="temporal-row"><b>${i+1}º</b><span class="temporal-stone mini-pattern-stone ${color(x.number)}">${x.number===0?'⚡':x.number}</span><div class="temporal-info"><div>${x.hits}/${x.total} ocorrências • ${pct(x.hits,x.total)} <small>(${x.exact} no minuto exato)</small></div><div class="temporal-track"><span style="width:${100*x.rate}%"></span></div></div></div>`).join(''):'<div class="signal-empty">Amostra insuficiente: nenhuma pedra teve 8 ocorrências maduras neste período.</div>';
  if(ranked.length){
   const top=ranked[0];
   tip.textContent=`DICA DO RADAR • Pedra ${top.number}: ${top.hits} acertos em ${top.total} ocorrências (${pct(top.hits,top.total)}) no período. Observe se a frequência se mantém; não é previsão.`;
@@ -390,4 +388,6 @@ setInterval(()=>{if(syncDay()){save();renderDaily();}},30000);
 })();
 
 
-setInterval(renderAutoPoint,5000);
+
+
+let radarComparing=false;async function radarCompare(){if(radarComparing)return;radarComparing=true;const b=new Date(Math.floor(Date.now()/300000)*300000),a=new Date(+b-Number($('#radarCompareA').value)*3600000),c=new Date(+a-Number($('#radarCompareB').value)*3600000);$('#comparison').textContent='Consultando períodos…';try{const [x,y]=await Promise.all([loadHistory(a,b),loadHistory(c,a)]);comparison(x,y);}catch(e){$('#comparison').textContent='Comparação indisponível: '+e.message;}finally{radarComparing=false;}}$('#radarCompareApply').onclick=radarCompare;$('#rebornAnalytics').addEventListener('click',()=>{if(!$('#comparison').children.length)void radarCompare();});
