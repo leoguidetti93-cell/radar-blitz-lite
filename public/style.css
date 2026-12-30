@@ -462,3 +462,39 @@ html[data-radar-motion="on"] .chat-bg-v7-bg-poseidon{--shop7-bg:url(/shop-assets
 .community .chat-message[class*="chat-bg-v7-"] .chat-message-body,.shop7-bubble.has-art{position:relative;isolation:isolate;background:#111827b8;overflow:visible;color:#fff}
 .community .chat-message[class*="chat-bg-v7-"] .chat-message-body:before,.shop7-bubble.has-art:before{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:linear-gradient(90deg,#09111c80,#09111c44),var(--shop7-bg) center/100% 100% no-repeat;opacity:.79;pointer-events:none}
 .shop7-toolbar button,.shop7-hero button,.shop7-controls button:not(.v4-primary),.contest7-panel button:not(.v4-primary),.contest7-dialog button:not(.v4-primary){border:1px solid var(--p-border);background:var(--p-control);color:var(--text);border-radius:9px;padding:8px 12px;font:inherit;font-size:12px;font-weight:650;cursor:pointer;transition:border-color .18s,box-shadow .18s}.shop7-toolbar button:hover,.shop7-hero button:hover{border-color:var(--accent)}.shop7-toolbar button[aria-pressed=true]{background:linear-gradient(125deg,#f1d08a,#bb8a34);color:#17120a;border-color:#e2ba63;box-shadow:0 3px 13px #d4ac3526}.shop7-card:hover{border-color:#c8a75a85}.shop7-tier{color:#c5a76b}.shop7-controls button.v4-primary{border-radius:9px;padding:8px 11px;cursor:pointer}.contest7-dialog input,.contest7-dialog textarea,.contest7-dialog select{background:var(--p-control);color:var(--text);border:1px solid var(--p-border);border-radius:8px;padding:9px;min-width:0;width:100%}
+
+/* V7.0.1 — acabamento global, sem alterar regras das pedras do catalogador */
+html[data-theme=dark]{--p-bg:#080d17;--p-card:#101925;--p-control:#162333;--p-border:#314052;--p-gloss:linear-gradient(155deg,#202e40 0%,#121c2a 43%,#0d1520 100%);--p-shadow:0 12px 32px #0005;--p-gold:#f4cf83}
+html[data-theme=light]{--p-bg:#e9eef5;--p-gloss:linear-gradient(150deg,#fff,#f3f7fc 57%,#e4ebf5);--p-border:#bfcddd;--p-shadow:0 10px 30px #263c6014}
+html[data-theme] .top{border-bottom:1px solid var(--p-border);box-shadow:0 8px 30px #0002,inset 0 -1px #c9ad6933}
+html[data-theme] .reborn-nav-card{border-radius:17px;box-shadow:0 8px 22px #0002,inset 0 1px #ffffff16;transition:background .2s,border-color .2s,box-shadow .2s}
+html[data-theme] .reborn-nav-card[aria-selected=true]{background:linear-gradient(130deg,#b89a4029,transparent 72%),var(--p-gloss);border-color:#c5a25d;box-shadow:0 5px 22px #b8932920,inset 0 1px #ffdc943a}
+html[data-theme] .reborn-nav-card:hover{border-color:var(--p-gold-dark)}
+html[data-theme] .panel:not(.community),html[data-theme] .metrics article,html[data-theme] .toolbar{box-shadow:var(--p-shadow),inset 0 1px #fff2;border-radius:18px}
+html[data-theme] .heading{letter-spacing:-.025em}html[data-theme] .heading h1{font-weight:850;letter-spacing:-.04em}html[data-theme] .eyebrow{font-weight:800;letter-spacing:.16em;color:var(--p-gold)}
+html[data-theme] .shop7-card,html[data-theme] .contest7-card{background:var(--p-gloss);border:1px solid var(--p-border);box-shadow:0 9px 23px #0002,inset 0 1px #fff1;border-radius:17px}
+.shop7-card .shop7-art{border-radius:12px;background:radial-gradient(ellipse at 50% 42%,#849db51e,transparent 72%),#080e1980}.shop7-card:hover{border-color:var(--p-gold-dark)}.shop7-tier{font-weight:800;color:var(--p-gold)}
+html[data-theme] .v4-primary{background:linear-gradient(155deg,#ffebae,#e5ba63 58%,#c59b46);color:#21190e;border:1px solid #e6c57c;box-shadow:inset 0 1px #fff8,0 3px 10px #bb8e3126;border-radius:10px}
+html[data-theme] .community .community-head{box-shadow:inset 0 1px #fff1;background:var(--p-gloss)}
+html[data-theme] .community .chat-message-body{line-height:1.55} .community .chat-message[class*="chat-bg-v7-"] .chat-message-body{color:#f7f9ff;text-shadow:0 1px 3px #0008}
+html[data-theme] .contest71-delete{margin-top:12px;border-color:#b75b62!important;color:#f09a9f!important;background:#a3374120!important}html[data-theme=light] .contest71-delete{color:#9c2835!important} .contest71-delete:disabled{opacity:.5;cursor:not-allowed!important}
+html[data-theme] button:focus-visible,html[data-theme] summary:focus-visible{outline:2px solid var(--p-gold);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.reborn-nav-card{transition:none!important}}
+.chat-frame-v7-frame-top-1{--shop7-frame:url(/shop-assets/frame-top-1.webp?v=7010)}
+html[data-radar-motion="on"] .chat-frame-v7-frame-top-1{--shop7-frame:url(/shop-assets/frame-top-1-anim.webp?v=7010)}
+@media(prefers-reduced-motion:reduce){html[data-radar-motion="on"] .chat-frame-v7-frame-top-1{--shop7-frame:url(/shop-assets/frame-top-1.webp?v=7010)}}
+.chat-bg-v7-bg-top-1{--shop7-bg:url(/shop-assets/bg-top-1.webp?v=7010)}
+html[data-radar-motion="on"] .chat-bg-v7-bg-top-1{--shop7-bg:url(/shop-assets/bg-top-1-anim.webp?v=7010)}
+@media(prefers-reduced-motion:reduce){html[data-radar-motion="on"] .chat-bg-v7-bg-top-1{--shop7-bg:url(/shop-assets/bg-top-1.webp?v=7010)}}
+.chat-frame-v7-frame-top-2{--shop7-frame:url(/shop-assets/frame-top-2.webp?v=7010)}
+html[data-radar-motion="on"] .chat-frame-v7-frame-top-2{--shop7-frame:url(/shop-assets/frame-top-2-anim.webp?v=7010)}
+@media(prefers-reduced-motion:reduce){html[data-radar-motion="on"] .chat-frame-v7-frame-top-2{--shop7-frame:url(/shop-assets/frame-top-2.webp?v=7010)}}
+.chat-bg-v7-bg-top-2{--shop7-bg:url(/shop-assets/bg-top-2.webp?v=7010)}
+html[data-radar-motion="on"] .chat-bg-v7-bg-top-2{--shop7-bg:url(/shop-assets/bg-top-2-anim.webp?v=7010)}
+@media(prefers-reduced-motion:reduce){html[data-radar-motion="on"] .chat-bg-v7-bg-top-2{--shop7-bg:url(/shop-assets/bg-top-2.webp?v=7010)}}
+.chat-frame-v7-frame-top-3{--shop7-frame:url(/shop-assets/frame-top-3.webp?v=7010)}
+html[data-radar-motion="on"] .chat-frame-v7-frame-top-3{--shop7-frame:url(/shop-assets/frame-top-3-anim.webp?v=7010)}
+@media(prefers-reduced-motion:reduce){html[data-radar-motion="on"] .chat-frame-v7-frame-top-3{--shop7-frame:url(/shop-assets/frame-top-3.webp?v=7010)}}
+.chat-bg-v7-bg-top-3{--shop7-bg:url(/shop-assets/bg-top-3.webp?v=7010)}
+html[data-radar-motion="on"] .chat-bg-v7-bg-top-3{--shop7-bg:url(/shop-assets/bg-top-3-anim.webp?v=7010)}
+@media(prefers-reduced-motion:reduce){html[data-radar-motion="on"] .chat-bg-v7-bg-top-3{--shop7-bg:url(/shop-assets/bg-top-3.webp?v=7010)}}
